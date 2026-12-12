@@ -1,0 +1,19 @@
+{
+  "name": "dragon-observer",
+  "version": "1.0.0",
+  "description": "用白龙娘观察 Codex 会话、上下文、用量和待确认状态。",
+  "license": "MIT",
+  "skills": "./skills/",
+  "hooks": "./hooks/hooks.json",
+  "interface": {
+    "displayName": "龙娘视察窗",
+    "shortDescription": "用侧脸白龙娘查看本机 Codex 会话与额度。",
+    "longDescription": "在桌面显示可停靠的龙娘挂件和液态玻璃视察窗，查看上下文、Token 用量、工具调用和审批提醒。需要本机安装配套桌面运行时。",
+    "developerName": "Dragon Observer",
+    "category": "Productivity",
+    "brandColor": "#8D76EA",
+    "composerIcon": "./assets/logo.png",
+    "logo": "./assets/logo.png",
+    "defaultPrompt": ["打开龙娘视察窗", "查看当前 Codex 会话用量"]
+  }
+}

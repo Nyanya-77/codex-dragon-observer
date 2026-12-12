@@ -1,0 +1,10 @@
+{
+  "name": "dragon-glass",
+  "interface": { "displayName": "龙娘视察窗" },
+  "plugins": [{
+    "name": "dragon-observer",
+    "source": { "source": "local", "path": "./plugins/dragon-observer" },
+    "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+    "category": "Productivity"
+  }]
+}

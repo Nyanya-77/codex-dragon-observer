@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; media-src 'self' data:; base-uri 'none'; form-action 'none'"
+    />
+    <title>Codex · 龙娘视察窗</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="widget" hidden>
+      <button id="pet" title="左键戳一戳 · 右键打开视察窗 · 拖动停靠" aria-label="龙娘挂件">
+        <img draggable="false" alt="龙娘" />
+      </button>
+      <button id="bubble" class="glass" hidden></button>
+      <button id="compact" class="glass" hidden></button>
+    </div>
+    <main id="panel" class="glass" hidden>
+      <header>
+        <button id="back" title="返回概览"></button>
+        <b id="title"></b><span id="sample" hidden>示例</span> <button id="refresh" title="刷新"></button
+        ><button id="config" title="挂件设置"></button><button id="minimize" title="收起到挂件"></button>
+      </header>
+      <div id="content"></div>
+    </main>
+    <section id="compare" class="glass" hidden></section>
+    <div id="demo" hidden></div>
+    <script src="lens.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

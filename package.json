@@ -1,0 +1,13 @@
+{
+  "name": "codex-dragon-observer",
+  "version": "1.0.0",
+  "description": "Codex 龙娘视察窗",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "electron plugins/dragon-observer/lib/main.cjs",
+    "test": "node --test test/*.test.cjs",
+    "setup": "node setup.cjs"
+  },
+  "dependencies": { "electron": "45.7.0" }
+}
