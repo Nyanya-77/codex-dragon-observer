@@ -40,6 +40,8 @@ function apply(s, line) {
     s.state = state;
   }
   if (type === 'session_meta') {
+    // A fork may replay the parent metadata after its own header.
+    if (s.subagent !== undefined) return;
     s.id = label(p.id) || s.id;
     s.project = basename(p.cwd);
     s.subagent = !!p.source?.subagent;
@@ -192,7 +194,12 @@ async function readSession(file, cache) {
   return c.s;
 }
 function combine(sessions, hooks, now) {
-  const map = new Map(sessions.filter((s) => !s.subagent).map((s) => [s.id, { ...s }]));
+  const mainSessions = sessions.filter((s) => !s.subagent);
+  const map = new Map();
+  for (const s of mainSessions) {
+    const previous = map.get(s.id);
+    if (!previous || s.updated > previous.updated) map.set(s.id, { ...s });
+  }
   for (const h of hooks) {
     if (sessions.some((s) => s.id === h.id && s.subagent)) continue;
     const s = map.get(h.id) || blank(h.id);
@@ -208,7 +215,7 @@ function combine(sessions, hooks, now) {
   }
   // Share account windows only in the display snapshot. Turn costs use the original session.
   const shared = { primary: undefined, secondary: undefined, quotaAt: undefined };
-  for (const s of map.values()) {
+  for (const s of mainSessions) {
     for (const key of ['primary', 'secondary']) {
       const sample = s[key];
       if (!sample || (sample.reset != null && sample.reset <= now)) continue;
@@ -218,6 +225,7 @@ function combine(sessions, hooks, now) {
       shared.quotaAt = Math.max(shared.quotaAt ?? 0, at);
     }
   }
+  const priority = { wait: 2, eat: 1, grin: 0, idle: 0 };
   return [...map.values()]
     .map((s) => {
       if ((s.state === 'grin' && now - s.at > 2500) || now - Math.max(s.updated, s.at) > 30 * 60 * 1000)
@@ -231,7 +239,7 @@ function combine(sessions, hooks, now) {
           .slice(0, 8),
       };
     })
-    .sort((a, b) => Number(b.state === 'wait') - Number(a.state === 'wait') || b.updated - a.updated);
+    .sort((a, b) => priority[b.state] - priority[a.state] || b.updated - a.updated);
 }
 function observer(dir = path.join(home, 'sessions'), hookDir = signals) {
   const cache = new Map();

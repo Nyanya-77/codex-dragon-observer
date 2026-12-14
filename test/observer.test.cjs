@@ -70,6 +70,34 @@ test('增量读取、跨块 UTF-8、会话累计、本轮消耗及工具次数',
   fs.writeFileSync(file, row('session_meta', { id: 'new' }));
   assert.equal((await poll())[0].id, 'new');
 });
+test('长时间待机后恢复旧对话，子代理回放的父会话头不能覆盖工作状态', async (t) => {
+  const dir = tmp();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'rollout-main.jsonl');
+  const poll = observer(dir, path.join(dir, 'signals'));
+  const header = row('session_meta', { id: 'main' }, -7200000);
+  fs.writeFileSync(file, header + row('event_msg', { type: 'task_started' }, -3600000));
+  fs.writeFileSync(
+    path.join(dir, 'rollout-child.jsonl'),
+    row('session_meta', { id: 'child', source: { subagent: {} } }, -3600000) +
+      header + row('event_msg', { type: 'task_complete' }, -3500000),
+  );
+  assert.equal((await poll())[0].state, 'idle');
+  fs.appendFileSync(file, row('event_msg', { type: 'task_started' }));
+  const list = await poll();
+  assert.deepEqual(list.map((s) => [s.id, s.state]), [['main', 'eat']]);
+  fs.appendFileSync(file, row('event_msg', { type: 'task_complete' }, 100));
+  assert.equal((await poll())[0].state, 'grin');
+});
+test('同一会话保留最新记录，自动跟随优先待确认、工作中、待机', () => {
+  const active = { ...blank('main'), updated: at, at, state: 'eat' };
+  const old = { ...blank('main'), updated: at - 3600000 };
+  const idle = { ...blank('other'), updated: at + 50 };
+  for (const records of [[active, old, idle], [old, active, idle]]) {
+    const result = combine(records, [{ id: 'review', at, state: 'wait' }], at + 100);
+    assert.deepEqual(result.map((s) => s.state), ['wait', 'eat', 'idle']);
+  }
+});
 test('询问、回复、取消及旧状态失效', () => {
   const s = blank('one');
   const call = (type, payload, t) => apply(s, JSON.parse(row(type, payload, t)));
