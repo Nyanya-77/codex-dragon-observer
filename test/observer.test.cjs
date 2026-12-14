@@ -126,6 +126,40 @@ test('等待优先，不混淆其他会话，缺失额度时不填示例值', ()
   assert.equal(two.id, 'second');
   assert.equal(one.primary, undefined);
 });
+test('切回旧会话时共享最新有效额度，保留会话上下文、用量和原始读数', () => {
+  const old = blank('old');
+  const fresh = blank('fresh');
+  const agent = blank('agent');
+  agent.subagent = true;
+  apply(old, JSON.parse(row('event_msg', tokens(100, 80), -600000)));
+  apply(fresh, JSON.parse(row('event_msg', tokens(900, 2))));
+  apply(agent, JSON.parse(row('event_msg', tokens(500, 40), 100)));
+  apply(old, JSON.parse(row('event_msg', { type: 'request_user_input' }, 200)));
+  const [selected, other] = combine([old, fresh, agent], [], at + 300);
+  assert.equal(selected.id, 'old');
+  assert.equal(selected.primary.left, 98);
+  assert.equal(selected.quotaAt, at);
+  assert.equal(selected.total, 100);
+  assert.equal(other.total, 900);
+  assert.equal(old.primary.left, 20);
+  assert.equal(combine([old, fresh], [], at + 301000)[0].primary, undefined);
+});
+test('部分额度更新按窗口独立合并，忽略过期、乱序和无效记录', () => {
+  const a = blank('a');
+  const b = blank('b');
+  const update = (s, rate_limits, ms) =>
+    apply(s, JSON.parse(row('event_msg', { type: 'token_count', rate_limits }, ms)));
+  update(a, tokens(100, 10).rate_limits, 0);
+  update(b, { primary: { used_percent: 100 } }, 10);
+  update(b, { primary: { used_percent: 1 } }, 5);
+  update(a, { secondary: { used_percent: 38 } }, 20);
+  update(a, { primary: { used_percent: 2, resets_at: 1 } }, 30);
+  update(a, { secondary: { used_percent: null } }, 40);
+  const [s] = combine([a, b], [], at + 50);
+  assert.equal(s.primary.left, 0);
+  assert.equal(s.secondary.left, 62);
+  assert.equal(s.quotaAt, at + 20);
+});
 test('五版各含两套五帧透明 WebP', () => {
   for (const v of ['', 'variants/profile', 'variants/black', 'variants/wings', 'variants/original'])
     for (const skin of ['frames', 'skins/heterochromia'])

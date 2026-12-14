@@ -5,12 +5,15 @@ const num = (v) => (Number.isFinite(v) && v >= 0 ? v : null);
 const label = (v) => (typeof v === 'string' ? v.slice(0, 100) : '');
 const basename = (s) => label(s?.split?.(/[\\/]/).filter(Boolean).pop());
 
-function quota(q) {
-  if (num(q?.used_percent) == null) return null;
+function quota(q, at) {
+  if (!at || num(q?.used_percent) == null) return null;
+  const reset = num(q.resets_at) === null ? null : q.resets_at * 1000;
+  if (reset !== null && reset <= at) return null;
   return {
+    recordedAt: at,
     left: Math.max(0, 100 - q.used_percent),
     minutes: num(q.window_minutes),
-    reset: num(q.resets_at) === null ? null : q.resets_at * 1000,
+    reset,
   };
 }
 function blank(id) {
@@ -105,11 +108,16 @@ function apply(s, line) {
       }
       const r = p.rate_limits;
       if (r && (!r.limit_id || r.limit_id === 'codex') && (r.primary || r.secondary)) {
-        s.primary = quota(r.primary);
-        s.secondary = quota(r.secondary);
-        s.quotaAt = at;
-        if (s.beforeQuota && s.primary && s.beforeQuota.reset === s.primary.reset)
-          s.spent = Math.max(0, s.beforeQuota.left - s.primary.left);
+        for (const key of ['primary', 'secondary']) {
+          const sample = quota(r[key], at);
+          if (!sample || at < (s[key]?.recordedAt ?? 0)) continue;
+          s[key] = sample;
+          s.quotaAt = Math.max(s.quotaAt ?? 0, at);
+          if (key === 'primary' && s.beforeQuota)
+            s.spent = s.beforeQuota.reset === sample.reset
+              ? Math.max(0, s.beforeQuota.left - sample.left)
+              : null;
+        }
       }
       break;
     }
@@ -198,6 +206,18 @@ function combine(sessions, hooks, now) {
     }
     map.set(h.id, s);
   }
+  // Share account windows only in the display snapshot. Turn costs use the original session.
+  const shared = { primary: undefined, secondary: undefined, quotaAt: undefined };
+  for (const s of map.values()) {
+    for (const key of ['primary', 'secondary']) {
+      const sample = s[key];
+      if (!sample || (sample.reset != null && sample.reset <= now)) continue;
+      const at = sample.recordedAt ?? s.quotaAt;
+      if (!at || at < (shared[key]?.recordedAt ?? 0)) continue;
+      shared[key] = { ...sample, recordedAt: at };
+      shared.quotaAt = Math.max(shared.quotaAt ?? 0, at);
+    }
+  }
   return [...map.values()]
     .map((s) => {
       if ((s.state === 'grin' && now - s.at > 2500) || now - Math.max(s.updated, s.at) > 30 * 60 * 1000)
@@ -205,6 +225,7 @@ function combine(sessions, hooks, now) {
       const { question, beforeQuota, beforeOut, before, subagent, ...publicData } = s;
       return {
         ...publicData,
+        ...shared,
         tools: Object.entries(s.tools)
           .sort((a, b) => b[1] - a[1])
           .slice(0, 8),
