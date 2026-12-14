@@ -156,7 +156,6 @@ let page = '',
   polling = false,
   lastKey = '';
 let bubble = '',
-  message = '',
   lastState = new Map();
 const current = () => sessions.find((s) => s.id === pin) || sessions[0] || { state: 'idle', tools: [] };
 const ctx = (s) => ratio(s.context, s.limit);
@@ -185,6 +184,8 @@ function layout() {
     height: page ? Math.min(el.scrollHeight + 3, 760) : el.offsetHeight,
     corner: prefs.corner,
     passive: !page && bubble === 'wait',
+    petTop: $('#pet').offsetTop,
+    petHeight: $('#pet').offsetHeight,
     size: prefs.size,
   });
 }
@@ -239,13 +240,40 @@ function dialogue(s) {
 function summary(s) {
   return `${qname(s.primary, '5 小时')} ${percent(left(s.primary))} · ${qname(s.secondary, '每周')} ${percent(left(s.secondary))}\n上下文 ${percent(ctx(s))} · ${fmt(s.total)} Token`;
 }
+function bubbleReset(q) {
+  if (!q?.reset || q.reset <= Date.now()) return reset(q);
+  const minutes = Math.ceil((q.reset - Date.now()) / 60000);
+  const hours = Math.floor(minutes / 60);
+  if (hours >= 24) return Math.floor(hours / 24) + 'd' + (hours % 24) + 'h重置';
+  return (hours ? hours + 'h' : '') + (minutes % 60) + 'm重置';
+}
+function renderUsage(s) {
+  const b = $('#bubble');
+  const primary = left(s.primary);
+  const weekly = left(s.secondary);
+  const title = document.createElement('span');
+  title.textContent = 'Codex ' + qname(s.primary, '5 小时') + ' 额度';
+  const amount = document.createElement('strong');
+  amount.textContent = primary == null ? '剩余 —' : '剩 ' + percent(primary);
+  const week = document.createElement('small');
+  week.textContent = qname(s.secondary, '每周') + '剩 ' + percent(weekly) + ' · ' + bubbleReset(s.secondary);
+  const detail = document.createElement('small');
+  detail.textContent = s.id ? '上下文 ' + percent(ctx(s)) : '暂无活跃会话';
+  if (s.primary?.reset) detail.textContent += ' · ' + bubbleReset(s.primary);
+  else if (s.total != null) detail.textContent += ' · ' + fmt(s.total) + ' Token';
+  b.title = summary(s);
+  b.replaceChildren(title, amount, week, detail);
+}
 function show(kind = '', text = '', ms = 0) {
   clearTimeout(bubbleTimer);
   bubble = kind;
-  message = text;
   const b = $('#bubble');
   b.hidden = !kind;
-  b.textContent = text;
+  if (kind === 'usage') renderUsage(current());
+  else {
+    b.removeAttribute('title');
+    b.textContent = text;
+  }
   b.classList.toggle('wait', kind === 'wait');
   if (ms) bubbleTimer = setTimeout(() => show(), ms);
   layout();
@@ -258,7 +286,7 @@ function poke(e) {
   if (combo) clicks = [];
   animate(combo ? 'grin' : 'xd', combo ? 2200 : 550);
   play(combo ? 'combo_chime' : 'poke');
-  if (!page) show('usage', summary(current()), 10000);
+  if (!page) show('usage', '', 10000);
   const rect = e.currentTarget.getBoundingClientRect();
   for (let i = 0; i < (combo ? 10 : 4); i++) {
     const p = document.createElement('span');
@@ -457,6 +485,7 @@ function render() {
     } else bindSettings();
     panel.scrollTop = scroll;
   }
+  if (bubble === 'usage') renderUsage(s);
   $('#compact').hidden = !prefs.compact;
   $('#compact').textContent = fmt(s.total) + ' · 上下文 ' + percent(ctx(s));
   if (demo) {

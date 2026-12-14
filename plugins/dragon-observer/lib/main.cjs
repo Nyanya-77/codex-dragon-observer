@@ -80,8 +80,12 @@ else {
       // Pass review bubbles through to the permission prompt below.
       if (l.passive)
         passTimer = setInterval(() => {
-          const x = screen.getCursorScreenPoint().x - win.getBounds().x;
-          win.setIgnoreMouseEvents(l.corner[1] === 'r' ? x < layout.width - l.size : x > l.size);
+          const cursor = screen.getCursorScreenPoint();
+          const bounds = win.getBounds();
+          const x = cursor.x - bounds.x;
+          const y = cursor.y - bounds.y;
+          const besidePet = l.corner[1] === 'r' ? x < layout.width - l.size : x > l.size;
+          win.setIgnoreMouseEvents(besidePet || y < l.petTop || y >= l.petTop + l.petHeight);
         }, 60);
     });
     ipcMain.on('drag', (_, stage) => {

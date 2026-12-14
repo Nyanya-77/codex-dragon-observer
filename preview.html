@@ -445,16 +445,15 @@ input[type='checkbox'] {
 #widget {
   position: fixed;
   display: flex;
-  gap: 16px;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-end;
 }
 #widget.left {
   left: 0;
-  flex-direction: row-reverse;
+  align-items: flex-start;
 }
 #widget.right {
   right: 0;
-  flex-direction: row;
 }
 #widget.top {
   top: 0;
@@ -482,61 +481,89 @@ input[type='checkbox'] {
   cursor: grabbing;
 }
 #bubble {
-  white-space: pre-line;
-  width: calc(212px * var(--bubble));
-  min-height: calc(74px * var(--bubble));
-  padding: calc(12px * var(--bubble));
-  font-size: calc(13px * var(--bubble));
-  overflow-wrap: anywhere;
-  line-height: 1.6;
-  border-radius: 32px;
+  --anchor: min(calc(var(--pet) * .38), 40%);
+  --shine: radial-gradient(ellipse 95% 120% at 5% -12%, #ffffff52, transparent 58%);
   position: relative;
-  animation: pop 0.35s cubic-bezier(0.2, 0.85, 0.3, 1.4);
+  flex-direction: column;
+  gap: 0;
+  width: calc(258px * var(--bubble));
+  min-height: calc(124px * var(--bubble));
+  margin: calc(5px * var(--bubble)) calc(16px * var(--bubble)) calc(44px * var(--bubble));
+  padding: calc(15px * var(--bubble));
+  border-radius: calc(46px * var(--bubble));
+  border: 1px solid #aca9c37a;
+  border-top-color: #ebebf8ab;
+  background: var(--shine), linear-gradient(150deg, #31323fef, #191a28f5 58%, #222033f5);
+  box-shadow: inset 1px 1px 1px #ffffff42, inset 0 0 14px #fff1, 0 9px 16px #06071b40;
+  color: #d2d7e1;
+  font-size: calc(13px * var(--bubble));
+  font-weight: 650;
+  line-height: 1.4;
+  text-align: center;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  animation: pop 0.35s ease-out;
 }
-#bubble:after,
-#bubble:before {
+#bubble strong {
+  color: #ffa40a;
+  font-size: calc(25px * var(--bubble));
+  font-weight: 850;
+  line-height: 1.22;
+}
+#bubble small {
+  color: #b3bdcb;
+  font-size: calc(12px * var(--bubble));
+  line-height: 1.32;
+}
+#bubble::before,
+#bubble::after {
   content: '';
   position: absolute;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  right: 0;
-  bottom: 2px;
-  background: var(--base);
-  border: 1px solid var(--edge);
+  top: calc(100% + 8px * var(--bubble));
+  right: var(--anchor);
+  width: calc(22px * var(--bubble));
+  height: calc(16px * var(--bubble));
+  border-radius: 999px;
+  background: radial-gradient(ellipse at 30% 20%, #ffffff85, transparent 55%), #252637ed;
+  border: 1px solid #b1adc492;
+  box-shadow: inset 1px 1px 2px #fff7;
 }
-#bubble:before {
-  width: 4px;
-  height: 4px;
-  right: -9px;
-  bottom: -2px;
+#bubble::after {
+  top: calc(100% + 31px * var(--bubble));
+  right: calc(var(--anchor) - 14px * var(--bubble));
+  width: calc(12px * var(--bubble));
+  height: calc(9px * var(--bubble));
 }
-.left #bubble:after {
-  left: 0;
+.left #bubble::before,
+.left #bubble::after {
+  left: var(--anchor);
+  right: auto;
 }
-.left #bubble:before {
-  left: -9px;
+.left #bubble::after {
+  left: calc(var(--anchor) - 14px * var(--bubble));
+}
+.top #bubble {
+  order: 3;
+  margin-block: calc(44px * var(--bubble)) calc(5px * var(--bubble));
+}
+.top #bubble::before,
+.top #bubble::after {
+  top: auto;
+  bottom: calc(100% + 8px * var(--bubble));
+}
+.top #bubble::after {
+  bottom: calc(100% + 31px * var(--bubble));
 }
 #bubble.wait {
   border-color: #eeb869;
   pointer-events: none;
 }
 #compact {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 100%;
+  order: 2;
+  width: max(148px, var(--pet));
   font-size: 11px;
   border-radius: 10px;
   line-height: 20px;
-}
-#widget.stats {
-  padding-bottom: 23px;
-  min-width: 148px;
-  justify-content: flex-end;
-}
-#widget.stats.left {
-  justify-content: flex-end;
 }
 @keyframes pop {
   from {
@@ -773,7 +800,6 @@ header {
   backdrop-filter: blur(14px);
 }
 #widget #bubble:hover {
-  background: var(--base);
   border-color: var(--lav);
 }
 #compare {
@@ -1074,7 +1100,6 @@ let page = '',
   polling = false,
   lastKey = '';
 let bubble = '',
-  message = '',
   lastState = new Map();
 const current = () => sessions.find((s) => s.id === pin) || sessions[0] || { state: 'idle', tools: [] };
 const ctx = (s) => ratio(s.context, s.limit);
@@ -1103,6 +1128,8 @@ function layout() {
     height: page ? Math.min(el.scrollHeight + 3, 760) : el.offsetHeight,
     corner: prefs.corner,
     passive: !page && bubble === 'wait',
+    petTop: $('#pet').offsetTop,
+    petHeight: $('#pet').offsetHeight,
     size: prefs.size,
   });
 }
@@ -1157,13 +1184,40 @@ function dialogue(s) {
 function summary(s) {
   return `${qname(s.primary, '5 小时')} ${percent(left(s.primary))} · ${qname(s.secondary, '每周')} ${percent(left(s.secondary))}\n上下文 ${percent(ctx(s))} · ${fmt(s.total)} Token`;
 }
+function bubbleReset(q) {
+  if (!q?.reset || q.reset <= Date.now()) return reset(q);
+  const minutes = Math.ceil((q.reset - Date.now()) / 60000);
+  const hours = Math.floor(minutes / 60);
+  if (hours >= 24) return Math.floor(hours / 24) + 'd' + (hours % 24) + 'h重置';
+  return (hours ? hours + 'h' : '') + (minutes % 60) + 'm重置';
+}
+function renderUsage(s) {
+  const b = $('#bubble');
+  const primary = left(s.primary);
+  const weekly = left(s.secondary);
+  const title = document.createElement('span');
+  title.textContent = 'Codex ' + qname(s.primary, '5 小时') + ' 额度';
+  const amount = document.createElement('strong');
+  amount.textContent = primary == null ? '剩余 —' : '剩 ' + percent(primary);
+  const week = document.createElement('small');
+  week.textContent = qname(s.secondary, '每周') + '剩 ' + percent(weekly) + ' · ' + bubbleReset(s.secondary);
+  const detail = document.createElement('small');
+  detail.textContent = s.id ? '上下文 ' + percent(ctx(s)) : '暂无活跃会话';
+  if (s.primary?.reset) detail.textContent += ' · ' + bubbleReset(s.primary);
+  else if (s.total != null) detail.textContent += ' · ' + fmt(s.total) + ' Token';
+  b.title = summary(s);
+  b.replaceChildren(title, amount, week, detail);
+}
 function show(kind = '', text = '', ms = 0) {
   clearTimeout(bubbleTimer);
   bubble = kind;
-  message = text;
   const b = $('#bubble');
   b.hidden = !kind;
-  b.textContent = text;
+  if (kind === 'usage') renderUsage(current());
+  else {
+    b.removeAttribute('title');
+    b.textContent = text;
+  }
   b.classList.toggle('wait', kind === 'wait');
   if (ms) bubbleTimer = setTimeout(() => show(), ms);
   layout();
@@ -1176,7 +1230,7 @@ function poke(e) {
   if (combo) clicks = [];
   animate(combo ? 'grin' : 'xd', combo ? 2200 : 550);
   play(combo ? 'combo_chime' : 'poke');
-  if (!page) show('usage', summary(current()), 10000);
+  if (!page) show('usage', '', 10000);
   const rect = e.currentTarget.getBoundingClientRect();
   for (let i = 0; i < (combo ? 10 : 4); i++) {
     const p = document.createElement('span');
@@ -1375,6 +1429,7 @@ function render() {
     } else bindSettings();
     panel.scrollTop = scroll;
   }
+  if (bubble === 'usage') renderUsage(s);
   $('#compact').hidden = !prefs.compact;
   $('#compact').textContent = fmt(s.total) + ' · 上下文 ' + percent(ctx(s));
   if (demo) {
